@@ -1,0 +1,100 @@
+name: Build THE RIFT Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Project
+        uses: actions/checkout@v4
+
+      - name: Reassemble Split Files (.part001, .part002...)
+        run: |
+          python3 -c '
+          import glob, os
+          for first in glob.glob("**/*.part001", recursive=True):
+              orig = first[:-len(".part001")]
+              parts = sorted(glob.glob(glob.escape(orig) + ".part*"))
+              print(f"Merging {len(parts)} parts -> {orig}")
+              with open(orig, "wb") as out:
+                  for p in parts:
+                      with open(p, "rb") as inp:
+                          out.write(inp.read())
+                      os.remove(p)
+          '
+
+      - name: Generate Android Asset Manifest
+        run: |
+          python3 -c '
+          import os, json
+          exts = {".fbx", ".glb", ".gltf", ".mp3", ".ogg", ".wav", ".png", ".jpg", ".jpeg", ".webp", ".hdr", ".exr", ".ttf", ".otf"}
+          found = []
+          for base in ["assets_drop", "textures", "fonts", "music", "audio"]:
+              if not os.path.isdir(base):
+                  continue
+              for r, ds, fs in os.walk(base):
+                  ds.sort()
+                  for fn in sorted(fs):
+                      ext = os.path.splitext(fn)[1].lower()
+                      if ext in exts:
+                          rel = os.path.join(r, fn).replace("\\", "/")
+                          found.append("res://" + rel)
+          with open("assets_manifest.json", "w", encoding="utf-8") as f:
+              json.dump(found, f, ensure_ascii=False, indent=2)
+          print(f"Manifest generated with {len(found)} assets:")
+          for p in found:
+              print("  +", p)
+          '
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Godot 4.3 with Android Export Templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Generate Debug Keystore & Configure Godot Android Settings
+        run: |
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey \
+            -keypass android -keystore "$GITHUB_WORKSPACE/debug.keystore" -storepass android \
+            -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+
+          mkdir -p "$HOME/.config/godot"
+          cat <<EOF > "$HOME/.config/godot/editor_settings-4.3.tres"
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/debug_keystore = "${GITHUB_WORKSPACE}/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: Import Project Assets (Headless)
+        run: |
+          godot --headless --path . --import || true
+
+      - name: Export Android APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/THE_RIFT_Ch1.apk
+          ls -lh build/THE_RIFT_Ch1.apk
+
+      - name: Upload THE_RIFT_Ch1.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: THE_RIFT_Ch1_APK
+          path: build/THE_RIFT_Ch1.apk
+          retention-days: 30
