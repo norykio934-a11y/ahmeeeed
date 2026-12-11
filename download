@@ -1,0 +1,10 @@
+# Godot 4+ specific ignores
+.godot/
+*.translation
+
+# Build outputs & local signing keys
+build/
+*.apk
+*.aab
+*.keystore
+*.zip
