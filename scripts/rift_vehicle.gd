@@ -26,14 +26,14 @@ var _hl_left: SpotLight3D
 var _hl_right: SpotLight3D
 var _tail_mat: StandardMaterial3D
 var _dust_particles: GPUParticles3D
-var _world: RiftWorldCh1
+var _world: Node3D
 var _sound: SoundEngine
 
 var _cam_current_pos: Vector3 = Vector3.ZERO
 var _cam_look_yaw_offset: float = 0.0
 var _horn_cd: float = 0.0
 
-func setup(world: RiftWorldCh1, sound: SoundEngine, spawn_pos: Vector3, start_yaw_deg: float = -52.0) -> void:
+func setup(world: Node3D, sound: SoundEngine, spawn_pos: Vector3, start_yaw_deg: float = -52.0) -> void:
 	_world = world
 	_sound = sound
 	yaw = deg_to_rad(start_yaw_deg)

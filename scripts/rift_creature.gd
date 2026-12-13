@@ -59,7 +59,7 @@ var _body_yaw: float = 0.0
 
 var _body_collider: StaticBody3D
 var _head_collider: StaticBody3D
-var _world: RiftWorldCh1
+var _world: Node3D
 var _sound: SoundEngine
 var _graphics: RiftGraphics
 
@@ -89,7 +89,7 @@ static func ensure_creature_models_cached() -> void:
 				_stalker_scene = res2 as PackedScene
 				stalker_file_label = f.get_file()
 
-func setup(k: CreatureKind, spawn_pos: Vector3, world: RiftWorldCh1, sound: SoundEngine, gfx: RiftGraphics) -> void:
+func setup(k: CreatureKind, spawn_pos: Vector3, world: Node3D, sound: SoundEngine, gfx: RiftGraphics) -> void:
 	ensure_creature_models_cached()
 	kind = k
 	_world = world
@@ -499,7 +499,7 @@ func update_ai(delta: float, player: RiftPlayerController) -> void:
 		return
 
 	# Day / Night Ecological Activity Rules
-	var night_now: bool = (_graphics != null and _graphics.is_night())
+	var night_now: bool = (_graphics == null or _graphics.is_night())
 	if kind == CreatureKind.DEATH_FOREST:
 		if not night_now:
 			if visible:

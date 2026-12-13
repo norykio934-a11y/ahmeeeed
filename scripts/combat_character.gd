@@ -457,10 +457,12 @@ func play_state(state_key: String, force: bool = false) -> void:
 	if anim_player == null:
 		return
 	var target_anim: String = str(anim_map.get(state_key, ""))
+	var eff_speed: float = speed_mult
 	if target_anim == "" and state_key == "run":
 		target_anim = str(anim_map.get("walk", ""))
 	if target_anim == "" and state_key == "walk":
 		target_anim = str(anim_map.get("run", ""))
+		eff_speed = speed_mult * 0.64
 	if target_anim == "" and state_key == "parachute":
 		target_anim = str(anim_map.get("fall", ""))
 	if target_anim == "" and state_key == "fall":
@@ -542,7 +544,7 @@ func _register_anim_slot_into(map: Dictionary, key: String, low: String) -> void
 	elif low.contains("idle"):
 		if low.contains("rifle") or low.contains("aim") or not map.has("idle"):
 			map["idle"] = key
-	elif low.contains("walk") or low.contains("strafe"):
+	elif (low.contains("walk") or low.contains("strafe")) and not low.contains("stop") and not low.contains("start"):
 		if low.contains("rifle") or not map.has("walk"):
 			map["walk"] = key
 	elif low.contains("run") or low.contains("sprint") or low.contains("jog"):
@@ -746,7 +748,7 @@ func play_state_smooth(state_key: String, blend_sec: float = 0.22, speed_mult: f
 		if anim_res != null and anim_res.loop_mode != Animation.LOOP_LINEAR:
 			anim_res.loop_mode = Animation.LOOP_LINEAR
 
-	anim_player.speed_scale = clampf(speed_mult, 0.35, 1.85)
+	anim_player.speed_scale = clampf(eff_speed, 0.38, 1.85)
 	if current_anim == target_anim and not force and anim_player.is_playing():
 		return
 	current_anim = target_anim

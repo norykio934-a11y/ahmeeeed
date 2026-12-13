@@ -7,8 +7,10 @@ class_name RiftWorldCh1
 # 2. مخيم بعثة السبعينات (1970s Expedition Camp) -> Tents, Campfire Sleep Point, Broken 4x4, Shotgun, Notes
 # 3. الممر الشمالي المنهار (Collapsed North Pass) -> Blocked canyon exit, giant claw marks, Warning Note
 
+static var active_height_callable: Callable = Callable()
+
 const MAP_HALF: float = 160.0
-const GRID_RES: int = 92
+const GRID_RES: int = 72
 
 const POS_CRASH: Vector2 = Vector2(0.0, 10.0)
 const POS_CAMP: Vector2 = Vector2(52.0, -58.0)
@@ -30,6 +32,7 @@ var east_gate_beacon: MeshInstance3D = null
 var east_gate_broken: bool = false
 
 func _ready() -> void:
+	active_height_callable = Callable()
 	_build_canyon_terrain()
 	_build_crash_site()
 	_build_expedition_camp()
@@ -51,6 +54,8 @@ func _process(delta: float) -> void:
 
 # Deterministic height function shared across terrain mesh, props, and player grounding!
 static func get_height(x: float, z: float) -> float:
+	if active_height_callable.is_valid():
+		return float(active_height_callable.call(x, z))
 	# 1. Natural gentle desert dunes inside the basin
 	var dunes: float = (
 		sin(x * 0.032 + 0.5) * cos(z * 0.028 - 0.3) * 2.1 +
@@ -273,8 +278,8 @@ func _build_crash_site() -> void:
 		"node": note_node,
 		"consumed": false,
 		"data": {
-			"heading": "سجل الرحلة — 14 أكتوبر",
-			"body": "البوصلة دارت بجنون فور دخولنا هذا المنخفض الصخري، والرادار انطفأ تماماً.\nالمحرك الأيمن احترق قبل الهبوط الاضطراري...\n\nأرى أعمدة حديدية قديمة ودرباً ترابياً يتجه شمال شرق الوادي. قد يكون هناك مخيم أو مساعدة — لكن يجب أن أتحرك قبل غروب الشمس."
+			"heading": "سجل الرحلة — 14 أكتوبر [القطاع 01]",
+			"body": "البوصلة دارت بجنون فور سقوطنا في هذا المنخفض، والرادار توقف تماماً... لكن الغريب أن ساعة القمرة تعيد ضبط نفسها على 06:48 كلما غفوت!\n\nدخان المحرك لا يحمل رائحة وقود، بل رائحة أسلاك محترقة ومعدن ساخن.\nأرى أعمدة حمراء ودرباً ترابياً يتجه شمال شرق الوادي نحو مخيم قديم — يجب أن أصل إليه قبل الغروب."
 		}
 	})
 
@@ -407,8 +412,8 @@ func _build_expedition_camp() -> void:
 		"node": camp_note_node,
 		"consumed": false,
 		"data": {
-			"heading": "مذكرة بعثة المسح — 3 نوفمبر 1974",
-			"body": "اليوم السابع داخل الهُوّة.\nالضباع هنا لا تخاف النار بسهولة، لكنها ليست الخطر الحقيقي.\n\nبعد الغروب خرج شيء من الصدوع الصخرية لا يملك عينين... لكنه سمع خطوات «سامي» من مسافة مئة متر! امشِ منحنياً وأطفئ المحركات ليلاً.\n\nغداً سنتجه إلى «الممر الشمالي» لنحسم الأمر نهائياً."
+			"heading": "مذكرة د. طارق — 32 نوفمبر 1974",
+			"body": "لحظة... لماذا كتبتُ 32 نوفمبر؟ هذا التاريخ غير موجود!\nأمس لمستُ الجدار الصخري الشرقي وسمعتُ خلفه همهمة كهرباء باردة... هذا الوادي ليس طبيعياً.\n\nأما المخلوق الذي يخرج بعد الغروب فليس حيواناً؛ لا يملك عينين، لكنه يراقب أصواتنا كأنه يتعلّم كيف نمشي! امشِ منحنياً وأطفئ المحركات ليلاً.\n\nغداً سنتجه للممر الشمالي... هناك شيء يحاول الخروج معنا."
 		}
 	})
 
@@ -469,8 +474,8 @@ func _build_collapsed_north_pass() -> void:
 		"node": pass_note,
 		"consumed": false,
 		"data": {
-			"heading": "إلى أي شخص يسقط هنا بعدنا...",
-			"body": "نحن من فجّر الممر الشمالي بالديناميت من الداخل.\n\nلم نكن نحاول الهرب — كنا نغلق القفص!\nإذا فتحتَ هذا الطريق، سيخرج «سيد الهُوّة» إلى العالم الخارجي.\n\nابقَ حياً، ابحث عن مخرج الجرف الشرقي... ولا تفتح هذا الممر أبداً."
+			"heading": "بروتوكول الهُوّة — تحذير المشروع 09",
+			"body": "نحن من فجّر الممر الشمالي من الداخل... لم نكن نحاول الهرب، كنا نغلق القفص!\n\nهذا الوادي هو «الطبقة 01» فقط من نظام احتواء معزول، والكيان الذي يطاردك ليلاً يريدك أن تكسر الحدود لتفتح له البوابات!\n\nإن كنتَ تقرأ هذا... فتفحص صوتك في التسجيلات القادمة. لا تثق برغبتك في الهروب، لكن إن أصررتَ، فالجرف الشرقي هو المخرج الوحيد من هذه الطبقة."
 		}
 	})
 
@@ -519,7 +524,8 @@ func _scatter_multimesh_nature() -> void:
 	mm_rocks.mesh = rm
 	var rock_xfs: Array[Transform3D] = []
 
-	for _i in range(130):
+	var rock_budget: int = 68 if (OS.has_feature("android") or OS.has_feature("ios")) else 120
+	for _i in range(rock_budget):
 		var a: float = rng.randf() * TAU
 		var rad: float = rng.randf_range(16.0, 118.0)
 		var rx: float = cos(a) * rad
@@ -558,7 +564,8 @@ func _scatter_multimesh_nature() -> void:
 	mm_bush.mesh = bm
 	var bush_xfs: Array[Transform3D] = []
 
-	for _j in range(165):
+	var bush_budget: int = 78 if (OS.has_feature("android") or OS.has_feature("ios")) else 150
+	for _j in range(bush_budget):
 		var a2: float = rng.randf() * TAU
 		var rad2: float = rng.randf_range(12.0, 102.0)
 		var bx: float = cos(a2) * rad2

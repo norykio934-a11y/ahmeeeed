@@ -24,6 +24,8 @@ var _visited_pass: bool = false
 var _finale_triggered: bool = false
 var _ambient_roar_timer: float = 36.0
 var _heartbeat_timer: float = 0.0
+var _wall_anomaly_cd: float = 0.0
+var _wall_anomaly_seen: bool = false
 var _mouse_captured: bool = false
 
 var gamepad: RiftGamepad
@@ -75,6 +77,7 @@ func _ready() -> void:
 	hud.respawn_requested.connect(_on_respawn_player)
 	hud.free_roam_requested.connect(func(): hud.show_toast("وضع الاستكشاف الحر — الوادي كله مفتوح لك بالسيارة!", 4.0))
 	hud.replay_chapter_requested.connect(func(): get_tree().reload_current_scene())
+	hud.next_layer_requested.connect(func(): get_tree().change_scene_to_file("res://scenes/the_rift_ch2.tscn"))
 	hud.gamepad_toggle_requested.connect(_on_toggle_gamepad)
 	hud.rumble_toggle_requested.connect(_on_toggle_rumble)
 	hud.gamepad_profile_cycle_requested.connect(_on_cycle_gamepad_profile)
@@ -239,11 +242,32 @@ func _update_creatures_and_tension(delta: float) -> void:
 		if closest_stalker_dist < 22.0:
 			stress = maxf(stress, 1.0 - (closest_stalker_dist / 22.0))
 
+	if graphics != null:
+		var stalk_close: float = clampf((26.0 - closest_stalker_dist) / 22.0, 0.0, 1.0)
+		graphics.horror_fog_boost = lerpf(graphics.horror_fog_boost, stalk_close, minf(1.0, delta * 3.0))
+		hud.set_horror_vignette(0.28 + maxf(stress, stalk_close) * 0.42)
+		if stalk_close > 0.55 and randf() < delta * 1.6:
+			hud.trigger_glitch(0.32 + stalk_close * 0.30)
+			sound.play_glitch_sfx(false)
+
 	if stress > 0.12:
 		_heartbeat_timer -= delta
 		if _heartbeat_timer <= 0.0:
 			_heartbeat_timer = lerpf(1.05, 0.42, clampf(stress, 0.0, 1.0))
 			sound.play_heartbeat(stress)
+
+	# Simulation Wall Anomaly: approaching steep outer canyon wall triggers eerie metallic hum + brief glitch!
+	if _wall_anomaly_cd > 0.0:
+		_wall_anomaly_cd -= delta
+	elif not player.is_dead and not _finale_triggered:
+		var cur_h: float = RiftWorldCh1.get_height(player.global_position.x, player.global_position.z)
+		if cur_h > 9.4:
+			_wall_anomaly_cd = 28.0
+			hud.trigger_glitch(0.52)
+			sound.play_simulation_hum()
+			if not _wall_anomaly_seen:
+				_wall_anomaly_seen = true
+				hud.show_toast("سمعتَ همهمة كهرباء باردة خلف الصخور... هذا الجدار ليس طبيعياً!", 4.6)
 
 func _input(event: InputEvent) -> void:
 	if gamepad != null and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
@@ -391,6 +415,8 @@ func _on_interact() -> void:
 		hud.show_toast("غنائم الصيد: +%d لحم بري (اشوِه على النار!) و +%d ذخيرة %s" % [meat_n, aa, wn2], 4.2)
 	elif itype == "note":
 		sound.play_paper_rustle()
+		sound.play_whisper_drone()
+		hud.trigger_glitch(0.38)
 		hud.open_note(str(data.get("heading", "مذكرة")), str(data.get("body", "")))
 		_notes_found += 1
 	elif itype == "campfire":
@@ -579,12 +605,18 @@ func _trigger_chapter1_finale() -> void:
 	_finale_triggered = true
 	world.shatter_east_barricade()
 	sound.play_explosion(0.0)
-	sound.play_booyah()
-	_rumble_gamepad(0.85, 1.0, 0.55)
+	sound.play_glitch_sfx(true)
+	hud.trigger_glitch(1.0)
+	_rumble_gamepad(0.95, 1.0, 0.70)
 	vehicle.speed = 0.0
 	_mouse_captured = false
 	_refresh_objective()
-	hud.show_finale_screen(graphics.day_count, _kills_count, _notes_found)
+	hud.show_toast("خطأ حرج في حدود القطاع 01 — جاري إيقاف المحاكاة...", 2.2)
+	get_tree().create_timer(1.5).timeout.connect(func():
+		sound.play_system_beep()
+		sound.play_whisper_drone()
+		hud.show_finale_screen(graphics.day_count, _kills_count, _notes_found)
+	)
 
 func _on_player_fired_shot(origin: Vector3, dir: Vector3, wcat: String, dmg: float, range_m: float, pellets: int, spread: float) -> void:
 	if wcat == "shotgun":

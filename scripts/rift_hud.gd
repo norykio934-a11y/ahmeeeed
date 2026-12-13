@@ -21,6 +21,7 @@ signal horn_pressed()
 signal sleep_in_car_pressed()
 signal free_roam_requested()
 signal replay_chapter_requested()
+signal next_layer_requested()
 signal gamepad_toggle_requested()
 signal rumble_toggle_requested()
 signal gamepad_profile_cycle_requested()
@@ -72,11 +73,18 @@ var _toast_timer: float = 0.0
 var _hit_timer: float = 0.0
 var _damage_flash: float = 0.0
 var _blood_rect: ColorRect
+var _glitch_rect: ColorRect
+var _glitch_mat: ShaderMaterial
+var _glitch_intensity: float = 0.0
+var _btn_sprint: Button
 var _hit_lbl: Label
 var _danger_lbl: Label
 var _death_overlay: ColorRect
 var _finale_overlay: ColorRect
 var _finale_stats_lbl: Label
+var _finale_title_lbl: Label
+var _finale_sub_lbl: Label
+var _btn_next_layer: Button
 var _lbl_compass: Label
 var _lbl_bag: Label
 var _btn_heal: Button
@@ -191,6 +199,7 @@ func _build_ui() -> void:
 	_blood_rect.color = Color(0.62, 0.03, 0.03, 0.0)
 	_blood_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_blood_rect)
+	_build_glitch_overlay(root)
 
 	# --- CENTER CROSSHAIR (minimal dot) ---
 	_crosshair = Control.new()
@@ -327,14 +336,14 @@ func _build_ui() -> void:
 
 	_fade_title = Label.new()
 	_fade_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_fade_title.text = "الهُوّة — الفصل الأول"
+	_fade_title.text = "بروتوكول الهُوّة — الطبقة 01"
 	_fade_title.add_theme_color_override("font_color", Color(0.96, 0.80, 0.48))
-	_apply_font(_fade_title, 30)
+	_apply_font(_fade_title, 28)
 	fbox.add_child(_fade_title)
 
 	_fade_sub = Label.new()
 	_fade_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_fade_sub.text = "السقوط في الوادي المعزول"
+	_fade_sub.text = "جارٍ تحميل الوعي في الوادي المعزول..."
 	_fade_sub.add_theme_color_override("font_color", Color(0.86, 0.84, 0.80))
 	_apply_font(_fade_sub, 18)
 	fbox.add_child(_fade_sub)
@@ -349,8 +358,8 @@ func _build_touch_controls(root: Control) -> void:
 	# Left virtual joystick visual
 	_joy_bg = Panel.new()
 	_joy_bg.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_joy_bg.offset_left = 36; _joy_bg.offset_right = 164
-	_joy_bg.offset_top = -168; _joy_bg.offset_bottom = -40
+	_joy_bg.offset_left = 30; _joy_bg.offset_right = 174
+	_joy_bg.offset_top = -178; _joy_bg.offset_bottom = -34
 	var jst := StyleBoxFlat.new()
 	jst.bg_color = Color(1.0, 1.0, 1.0, 0.12)
 	jst.border_color = Color(1.0, 0.90, 0.72, 0.35)
@@ -361,11 +370,23 @@ func _build_touch_controls(root: Control) -> void:
 	root.add_child(_joy_bg)
 
 	_joy_knob = ColorRect.new()
-	_joy_knob.size = Vector2(44, 44)
-	_joy_knob.position = Vector2(42, 42)
-	_joy_knob.color = Color(0.96, 0.82, 0.56, 0.65)
+	_joy_knob.size = Vector2(48, 48)
+	_joy_knob.position = Vector2(48, 48)
+	_joy_knob.color = Color(0.96, 0.82, 0.56, 0.68)
 	_joy_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_joy_bg.add_child(_joy_knob)
+
+	# Dedicated Sprint Toggle Button (so normal joystick drag ALWAYS walks smoothly!)
+	_btn_sprint = _mk_round_btn("جري", Color(0.20, 0.24, 0.28, 0.78), 52, 13)
+	_btn_sprint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_btn_sprint.offset_left = 76; _btn_sprint.offset_right = 128
+	_btn_sprint.offset_top = -242; _btn_sprint.offset_bottom = -190
+	_btn_sprint.toggle_mode = true
+	_btn_sprint.toggled.connect(func(on: bool):
+		touch_sprint_held = on
+		_btn_sprint.text = "جري ✓" if on else "جري"
+	)
+	root.add_child(_btn_sprint)
 
 	# Right action buttons (Fire, Aim, Flashlight, Crouch, Reload, Switch)
 	var btn_fire := _mk_round_btn("إطلاق", Color(0.76, 0.22, 0.16, 0.82), 74, 15)
@@ -420,7 +441,7 @@ func _build_touch_controls(root: Control) -> void:
 	root.add_child(_btn_heal)
 
 	_foot_btns = [btn_fire, btn_aim, btn_crouch, btn_reload, btn_sw]
-	_touch_all_nodes = [_joy_bg, btn_fire, btn_aim, btn_flash, btn_crouch, btn_reload, btn_sw, _btn_heal]
+	_touch_all_nodes = [_joy_bg, _btn_sprint, btn_fire, btn_aim, btn_flash, btn_crouch, btn_reload, btn_sw, _btn_heal]
 
 func _build_note_modal(root: Control) -> void:
 	_note_overlay = ColorRect.new()
@@ -550,6 +571,10 @@ func _process(delta: float) -> void:
 			_hit_lbl.visible = false
 	if _damage_flash > 0.0:
 		_damage_flash = maxf(0.0, _damage_flash - delta * 1.8)
+	if _glitch_intensity > 0.0:
+		_glitch_intensity = maxf(0.0, _glitch_intensity - delta * 1.45)
+	if _glitch_mat != null:
+		_glitch_mat.set_shader_parameter("glitch_strength", _glitch_intensity)
 	if _blood_rect != null:
 		var low_hp_pulse: float = 0.0
 		if _bar_hp != null and _bar_hp.value < 36.0 and _bar_hp.value > 0.0:
@@ -576,8 +601,7 @@ func _input(event: InputEvent) -> void:
 			if st.index == _joy_touch_id:
 				_joy_touch_id = -1
 				touch_move_vec = Vector2.ZERO
-				touch_sprint_held = false
-				_joy_knob.position = Vector2(42, 42)
+				_joy_knob.position = Vector2(48, 48)
 			elif st.index == _look_touch_id:
 				_look_touch_id = -1
 	elif event is InputEventScreenDrag:
@@ -590,11 +614,17 @@ func _input(event: InputEvent) -> void:
 
 func _update_joystick(pos: Vector2) -> void:
 	var diff: Vector2 = pos - _joy_center
-	var max_r: float = 52.0
+	var max_r: float = 64.0
 	var clamped: Vector2 = diff.limit_length(max_r)
-	_joy_knob.position = Vector2(42, 42) + clamped
-	touch_move_vec = clamped / max_r
-	touch_sprint_held = (diff.length() > max_r * 0.92 and touch_move_vec.y < -0.5)
+	_joy_knob.position = Vector2(48, 48) + clamped
+	var raw_len: float = clamped.length() / max_r
+	if raw_len < 0.14:
+		touch_move_vec = Vector2.ZERO
+	else:
+		# Smooth gradual curve: gentle thumb drag = calm walk, full push = steady walk (sprint ONLY via Sprint button!)
+		var norm_len: float = clampf((raw_len - 0.14) / 0.86, 0.0, 1.0)
+		var curved: float = norm_len * (0.45 + 0.55 * norm_len)
+		touch_move_vec = clamped.normalized() * curved
 
 func _mk_bar(col: Color, val: float) -> ProgressBar:
 	var pb := ProgressBar.new()
@@ -768,20 +798,20 @@ func _build_finale_screen(root: Control) -> void:
 	vb.add_theme_constant_override("separation", 12)
 	card.add_child(vb)
 
-	var t := Label.new()
-	t.text = "اكتمل الفصل الأول — الهُوّة"
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_color_override("font_color", Color(0.98, 0.80, 0.42))
-	_apply_font(t, 26)
-	vb.add_child(t)
+	_finale_title_lbl = Label.new()
+	_finale_title_lbl.text = "[ تحذير النظام ] تم اختراق حدود الطبقة 01"
+	_finale_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_finale_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.28, 0.22))
+	_apply_font(_finale_title_lbl, 23)
+	vb.add_child(_finale_title_lbl)
 
-	var sub := Label.new()
-	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.text = "اخترقتَ حاجز الجرف الشرقي بسيارة البعثة قبل أن يُطبق الظلام... لكن خلف هذا الممر تمتد أودية أعمق، وما زال «سيد الهُوّة» يراقبك من القمم!"
-	sub.add_theme_color_override("font_color", Color(0.90, 0.88, 0.84))
-	_apply_font(sub, 15)
-	vb.add_child(sub)
+	_finale_sub_lbl = Label.new()
+	_finale_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_finale_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_finale_sub_lbl.text = "اخترقتَ حاجز الجرف الشرقي بسيارة البعثة... وفجأة تجمّدت السماء وانشقّ الأفق بصوت كهرباء حاد!\n\n«اجتزتَ الاختبار الأول... جاري نقل وعيك قسراً إلى الطبقة 02: غابة الضباب الميتة»"
+	_finale_sub_lbl.add_theme_color_override("font_color", Color(0.90, 0.88, 0.84))
+	_apply_font(_finale_sub_lbl, 15)
+	vb.add_child(_finale_sub_lbl)
 
 	_finale_stats_lbl = Label.new()
 	_finale_stats_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -794,7 +824,15 @@ func _build_finale_screen(root: Control) -> void:
 	hb.add_theme_constant_override("separation", 12)
 	vb.add_child(hb)
 
-	var b_roam := _mk_pill_btn("استكشاف حر بالسيارة", Color(0.18, 0.50, 0.30, 0.96), 16)
+	_btn_next_layer = _mk_pill_btn("الدخول إلى الطبقة 02: غابة الضباب ➔", Color(0.68, 0.16, 0.14, 0.98), 16)
+	_btn_next_layer.pressed.connect(func():
+		_finale_overlay.visible = false
+		is_modal_open = false
+		next_layer_requested.emit()
+	)
+	vb.add_child(_btn_next_layer)
+
+	var b_roam := _mk_pill_btn("استكشاف حر بالسيارة", Color(0.18, 0.50, 0.30, 0.96), 15)
 	b_roam.pressed.connect(func():
 		_finale_overlay.visible = false
 		is_modal_open = false
@@ -840,6 +878,20 @@ func hide_finale_screen() -> void:
 	if _finale_overlay != null:
 		_finale_overlay.visible = false
 	is_modal_open = false
+
+func set_custom_intro(title_txt: String, sub_txt: String) -> void:
+	if _fade_title != null: _fade_title.text = title_txt
+	if _fade_sub != null: _fade_sub.text = sub_txt
+
+func set_custom_clock(txt: String) -> void:
+	if _lbl_time != null: _lbl_time.text = txt
+
+func configure_finale_text(title_txt: String, sub_txt: String, next_btn_txt: String, show_next: bool = true) -> void:
+	if _finale_title_lbl != null: _finale_title_lbl.text = title_txt
+	if _finale_sub_lbl != null: _finale_sub_lbl.text = sub_txt
+	if _btn_next_layer != null:
+		_btn_next_layer.text = next_btn_txt
+		_btn_next_layer.visible = show_next
 
 func show_finale_screen(days: int, kills: int, notes: int) -> void:
 	if _finale_stats_lbl != null:
@@ -1032,3 +1084,60 @@ func update_gamepad_ui(gp: RiftGamepad) -> void:
 		else:
 			rb.text = "%s  :  [ %s ]" % [ar, gp.get_action_bind_label(act_key)]
 			rb.add_theme_color_override("font_color", Color(0.96, 0.95, 0.92))
+
+func _build_glitch_overlay(root: Control) -> void:
+	_glitch_rect = ColorRect.new()
+	_glitch_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_glitch_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_glitch_rect.color = Color(1, 1, 1, 1)
+
+	var sh := Shader.new()
+	sh.code = """
+shader_type canvas_item;
+
+uniform float glitch_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float vignette_darkness : hint_range(0.0, 1.0) = 0.28;
+
+float hash12(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void fragment() {
+	vec2 uv = UV;
+	// Subtle cinematic psychological horror vignette (always softly present)
+	vec2 c = uv - vec2(0.5);
+	float vig = smoothstep(0.32, 0.84, length(c)) * vignette_darkness;
+
+	vec4 out_col = vec4(0.0, 0.0, 0.0, vig);
+
+	if (glitch_strength > 0.01) {
+		float t = floor(TIME * 24.0);
+		float band = floor(uv.y * 38.0);
+		float rnd = hash12(vec2(band, t));
+		float tear = step(1.0 - glitch_strength * 0.52, rnd);
+
+		// Horizontal crimson/cyan scanline interference & static grain
+		float scan = sin(uv.y * 360.0 + TIME * 40.0) * 0.5 + 0.5;
+		float grain = hash12(uv * 220.0 + vec2(t * 1.7, t * 3.1));
+
+		vec3 glitch_rgb = mix(vec3(0.95, 0.14, 0.16), vec3(0.16, 0.88, 0.96), step(0.5, hash12(vec2(band + 7.0, t))));
+		float alpha = (tear * 0.42 + grain * 0.16 + scan * 0.08) * glitch_strength;
+		out_col.rgb = mix(out_col.rgb, glitch_rgb, clamp(alpha * 2.2, 0.0, 1.0));
+		out_col.a = clamp(max(vig, alpha), 0.0, 0.82);
+	}
+	COLOR = out_col;
+}
+"""
+	_glitch_mat = ShaderMaterial.new()
+	_glitch_mat.shader = sh
+	_glitch_rect.material = _glitch_mat
+	root.add_child(_glitch_rect)
+
+func trigger_glitch(strength: float = 0.65) -> void:
+	_glitch_intensity = clampf(maxf(_glitch_intensity, strength), 0.0, 1.0)
+	if _glitch_mat != null:
+		_glitch_mat.set_shader_parameter("glitch_strength", _glitch_intensity)
+
+func set_horror_vignette(darkness: float) -> void:
+	if _glitch_mat != null:
+		_glitch_mat.set_shader_parameter("vignette_darkness", clampf(darkness, 0.22, 0.72))

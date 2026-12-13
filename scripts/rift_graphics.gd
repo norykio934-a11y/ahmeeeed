@@ -18,10 +18,13 @@ var _dust_particles: GPUParticles3D
 var time_of_day: float = 6.8
 var day_count: int = 1
 var time_speed_hours_per_sec: float = 0.018 # ~13 minutes per full 24h cycle (relaxed immersive pace)
-var quality_level: int = 1 # 0 = خفيف, 1 = متوسط, 2 = سينمائي
+var quality_level: int = 1 # 0 = خفيف (60 FPS), 1 = متوسط, 2 = سينمائي (Ultra)
+var horror_fog_boost: float = 0.0
 var loaded_sky_label: String = "سماء الوادي الإجرائية"
 
 func _ready() -> void:
+	if OS.has_feature("android") or OS.has_feature("ios"):
+		quality_level = 0
 	_setup_lights_and_sky()
 	_setup_wind_dust_particles()
 	apply_quality_preset(quality_level)
@@ -201,32 +204,35 @@ func _apply_time_lighting() -> void:
 	var fog_gold := Color(0.86, 0.46, 0.26)
 	var fog_night := Color(0.04, 0.06, 0.11)
 	env.fog_light_color = fog_night.lerp(fog_day.lerp(fog_gold, golden_factor), daylight)
-	env.fog_density = lerpf(0.0145, 0.0038, daylight)
+	env.fog_density = lerpf(0.0155, 0.0040, daylight) + horror_fog_boost * 0.012
 
 func apply_quality_preset(level: int) -> void:
 	quality_level = clampi(level, 0, 2)
 	var vp: Viewport = get_viewport()
 	if quality_level == 0:
-		# خفيف (أقصى سلاسة 60 FPS للهواتف الضعيفة)
+		# خفيف (سلاسة 60 FPS حتى على الهواتف الضعيفة والمتوسطة)
 		sun_light.shadow_enabled = false
 		env.glow_enabled = false
-		if _dust_particles != null: _dust_particles.amount = 28
-		if vp != null: vp.scaling_3d_scale = 0.78
+		if _dust_particles != null: _dust_particles.amount = 18
+		if vp != null: vp.scaling_3d_scale = 0.72
 	elif quality_level == 1:
-		# متوسط (توازن مثالي للأندرويد — الافتراضي)
+		# متوسط (توازن مثالي للأندرويد القوي واللابتوب)
 		sun_light.shadow_enabled = true
 		sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-		sun_light.directional_shadow_max_distance = 62.0
+		sun_light.directional_shadow_max_distance = 56.0
 		env.glow_enabled = true
-		if _dust_particles != null: _dust_particles.amount = 65
-		if vp != null: vp.scaling_3d_scale = 0.90
+		env.glow_intensity = 0.30
+		if _dust_particles != null: _dust_particles.amount = 48
+		if vp != null: vp.scaling_3d_scale = 0.86
 	else:
-		# سينمائي Ultra
+		# سينمائي Ultra (إضاءة وتوهج سينمائي للسوشال ميديا)
 		sun_light.shadow_enabled = true
 		sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun_light.directional_shadow_max_distance = 95.0
 		env.glow_enabled = true
-		if _dust_particles != null: _dust_particles.amount = 110
+		env.glow_intensity = 0.44
+		env.glow_bloom = 0.14
+		if _dust_particles != null: _dust_particles.amount = 96
 		if vp != null: vp.scaling_3d_scale = 1.0
 
 func get_quality_label() -> String:

@@ -26,6 +26,7 @@ var _bob_phase: float = 0.0
 var _recoil_pitch: float = 0.0
 var _muzzle_flash_t: float = 0.0
 var _step_timer: float = 0.0
+var _anim_moving_latch: bool = false
 
 # Survival Stats
 var health: float = 100.0
@@ -56,7 +57,8 @@ var unlocked_weapons: Array[String] = ["pistol"]
 var active_weapon_key: String = "pistol"
 var weapon_stats: Dictionary = {
 	"pistol":  {"name": "ريفولفر .44", "mag": 6, "mag_max": 6, "res": 6, "dmg": 48.0, "rpm": 2.2, "reload": 1.6, "range": 95.0, "pellets": 1, "spread": 0.010, "recoil": 0.045, "noise": 88.0},
-	"shotgun": {"name": "شوتقن M870", "mag": 0, "mag_max": 6, "res": 0, "dmg": 24.0, "rpm": 1.25,"reload": 2.1, "range": 48.0, "pellets": 6, "spread": 0.055, "recoil": 0.072, "noise": 100.0}
+	"shotgun": {"name": "شوتقن M870", "mag": 0, "mag_max": 6, "res": 0, "dmg": 24.0, "rpm": 1.25,"reload": 2.1, "range": 48.0, "pellets": 6, "spread": 0.055, "recoil": 0.072, "noise": 100.0},
+	"assault": {"name": "كلاش AK-47", "mag": 0, "mag_max": 30, "res": 0, "dmg": 36.0, "rpm": 8.5, "reload": 1.7, "range": 145.0, "pellets": 1, "spread": 0.016, "recoil": 0.025, "noise": 95.0}
 }
 var _fire_cd: float = 0.0
 var _reload_t: float = 0.0
@@ -67,10 +69,10 @@ var move_input: Vector2 = Vector2.ZERO
 var sprint_held: bool = false
 var fire_held: bool = false
 
-var _world: RiftWorldCh1
+var _world: Node3D
 var _sound: SoundEngine
 
-func setup(world: RiftWorldCh1, sound: SoundEngine, start_pos: Vector3) -> void:
+func setup(world: Node3D, sound: SoundEngine, start_pos: Vector3) -> void:
 	_world = world
 	_sound = sound
 	global_position = start_pos
@@ -85,7 +87,7 @@ func setup(world: RiftWorldCh1, sound: SoundEngine, start_pos: Vector3) -> void:
 	camera = Camera3D.new()
 	camera.fov = 56.0
 	camera.near = 0.12
-	camera.far = 260.0
+	camera.far = 165.0 if (OS.has_feature("android") or OS.has_feature("ios")) else 240.0
 	add_child(camera)
 	camera.make_current()
 
@@ -124,6 +126,17 @@ func unlock_shotgun(ammo_amount: int) -> void:
 	st["mag"] = int(st["mag"]) + to_mag
 	st["res"] = int(st["res"]) + (ammo_amount - to_mag)
 	active_weapon_key = "shotgun"
+	_equip_active_weapon_visual()
+	weapon_state_changed.emit()
+
+func unlock_assault(ammo_amount: int) -> void:
+	if not unlocked_weapons.has("assault"):
+		unlocked_weapons.append("assault")
+	var st: Dictionary = weapon_stats["assault"] as Dictionary
+	var to_mag: int = mini(int(st["mag_max"]) - int(st["mag"]), ammo_amount)
+	st["mag"] = int(st["mag"]) + to_mag
+	st["res"] = int(st["res"]) + (ammo_amount - to_mag)
+	active_weapon_key = "assault"
 	_equip_active_weapon_visual()
 	weapon_state_changed.emit()
 
@@ -286,22 +299,27 @@ func _update_movement(delta: float) -> void:
 	body_yaw = lerp_angle(body_yaw, want_body_yaw, minf(1.0, delta * (14.0 if is_aiming else 9.5)))
 	character.rotation.y = body_yaw
 
-	# Smooth Animation State Machine + Footstep Audio
+	# Smooth Animation State Machine with Hysteresis (zero walk/idle flickering on gentle touch drag!)
+	if speed_abs > 0.36:
+		_anim_moving_latch = true
+	elif speed_abs < 0.16:
+		_anim_moving_latch = false
+
 	if _reload_t > 0.0:
 		pass
 	elif _fire_pose_t > 0.0:
 		character.play_state_smooth("fire", 0.08, 1.15)
 	elif is_crouched:
-		if speed_abs > 0.35:
-			character.play_state_smooth("walk", 0.22, 0.72)
+		if _anim_moving_latch:
+			character.play_state_smooth("walk", 0.24, clampf(speed_abs / 2.2, 0.52, 0.88))
 		else:
 			character.play_state_smooth("crouch", 0.24, 1.0)
-	elif speed_abs > 4.2:
-		character.play_state_smooth("run", 0.18, clampf(speed_abs / 4.8, 0.9, 1.35))
-	elif speed_abs > 0.32:
-		character.play_state_smooth("walk", 0.22, clampf(speed_abs / 3.0, 0.65, 1.25))
+	elif is_sprinting and speed_abs > 3.8:
+		character.play_state_smooth("run", 0.20, clampf(speed_abs / 4.9, 0.92, 1.28))
+	elif _anim_moving_latch:
+		character.play_state_smooth("walk", 0.24, clampf(speed_abs / 2.9, 0.58, 1.15))
 	else:
-		character.play_state_smooth("idle", 0.26, 1.0)
+		character.play_state_smooth("idle", 0.28, 1.0)
 
 	# Footstep cadence & walk head-bob
 	if speed_abs > 0.45:

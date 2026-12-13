@@ -613,3 +613,89 @@ func _synth_heartbeat() -> AudioStreamWAV:
 			b2 = sin(TAU * 46.0 * t2) * exp(-t2 * 26.0) * 0.75
 		buf[i] = clampf((b1 + b2) * 0.95, -0.95, 0.95)
 	return _mk_wav(buf, false)
+
+func play_glitch_sfx(heavy: bool = false) -> void:
+	var key: String = "glitch_heavy" if heavy else "glitch_light"
+	if not _streams.has(key):
+		_streams[key] = _synth_glitch_sfx(heavy)
+	_play_one_shot(key, -2.5 if heavy else -6.5, randf_range(0.92, 1.12))
+
+func play_simulation_hum() -> void:
+	if not _streams.has("sim_hum"):
+		_streams["sim_hum"] = _synth_sim_hum()
+	_play_one_shot("sim_hum", -6.0, randf_range(0.96, 1.04))
+
+func play_whisper_drone() -> void:
+	if not _streams.has("whisper_drone"):
+		_streams["whisper_drone"] = _synth_whisper_drone()
+	_play_one_shot("whisper_drone", -5.5, randf_range(0.90, 1.08))
+
+func play_system_beep() -> void:
+	if not _streams.has("sys_beep"):
+		_streams["sys_beep"] = _synth_system_beep()
+	_play_one_shot("sys_beep", -4.0, 1.0)
+
+func _synth_glitch_sfx(heavy: bool) -> AudioStreamWAV:
+	var sr: int = 22050
+	var dur: float = 0.85 if heavy else 0.26
+	var n: int = int(sr * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var hold: float = 0.0
+	var step_sz: int = 18 if heavy else 10
+	for i in range(n):
+		var t: float = float(i) / float(sr)
+		var env: float = (1.0 - t / dur) * (0.65 + 0.35 * sin(TAU * 42.0 * t))
+		if i % step_sz == 0:
+			hold = randf_range(-1.0, 1.0)
+		var buzz: float = sin(TAU * (180.0 + fmod(t * 1400.0, 620.0)) * t) * 0.45
+		var gate: float = 1.0 if sin(TAU * (26.0 if heavy else 54.0) * t) > -0.3 else 0.15
+		buf[i] = clampf((hold * 0.65 + buzz) * env * gate * 0.86, -0.95, 0.95)
+	return _mk_wav(buf, false)
+
+func _synth_sim_hum() -> AudioStreamWAV:
+	var sr: int = 22050
+	var dur: float = 2.0
+	var n: int = int(sr * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	for i in range(n):
+		var t: float = float(i) / float(sr)
+		var env: float = sin(clampf(t / dur, 0.0, 1.0) * PI)
+		var h1: float = sin(TAU * 60.0 * t) * 0.52
+		var h2: float = sin(TAU * 120.5 * t) * 0.28
+		var h3: float = sin(TAU * 181.2 * t) * 0.14
+		var pulse: float = 0.78 + 0.22 * sin(TAU * 3.5 * t)
+		buf[i] = clampf((h1 + h2 + h3) * pulse * env * 0.82, -0.95, 0.95)
+	return _mk_wav(buf, false)
+
+func _synth_whisper_drone() -> AudioStreamWAV:
+	var sr: int = 22050
+	var dur: float = 2.6
+	var n: int = int(sr * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var lp: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(sr)
+		var env: float = sin(clampf(t / dur, 0.0, 1.0) * PI)
+		var raw: float = randf_range(-1.0, 1.0)
+		lp = lerpf(lp, raw, 0.09)
+		var airy: float = (raw - lp) * (0.4 + 0.6 * absf(sin(TAU * 2.1 * t)))
+		var sub: float = sin(TAU * lerpf(74.0, 52.0, t / dur) * t) * 0.46
+		var eerie: float = sin(TAU * 412.0 * t + sin(TAU * 5.0 * t) * 1.8) * 0.14
+		buf[i] = clampf((sub + eerie + airy * 0.35) * env * 0.80, -0.95, 0.95)
+	return _mk_wav(buf, false)
+
+func _synth_system_beep() -> AudioStreamWAV:
+	var sr: int = 22050
+	var dur: float = 0.32
+	var n: int = int(sr * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	for i in range(n):
+		var t: float = float(i) / float(sr)
+		var env: float = exp(-t * 9.5)
+		var f: float = 980.0 if t < 0.11 else 640.0
+		buf[i] = sin(TAU * f * t) * env * 0.62
+	return _mk_wav(buf, false)
