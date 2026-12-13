@@ -5,8 +5,8 @@ config_version=5
 
 [application]
 
-config/name="THE RIFT - الهُوّة"
-run/main_scene="res://scenes/the_rift_ch1.tscn"
+config/name="THE RIFT Protocol - بروتوكول الهُوّة"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.3", "Mobile")
 config/icon="res://icon.svg"
 
