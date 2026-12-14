@@ -73,8 +73,8 @@ var _toast_timer: float = 0.0
 var _hit_timer: float = 0.0
 var _damage_flash: float = 0.0
 var _blood_rect: ColorRect
-var _glitch_rect: ColorRect
-var _glitch_mat: ShaderMaterial
+var _glitch_container: Control
+var _glitch_bars: Array[ColorRect] = []
 var _glitch_intensity: float = 0.0
 var _btn_sprint: Button
 var _hit_lbl: Label
@@ -534,11 +534,15 @@ func play_fade_sequence(title: String, subtitle: String, hold_sec: float = 2.0, 
 
 func fade_in_intro() -> void:
 	_fade_rect.visible = true
+	_fade_rect.modulate.a = 1.0
 	_fade_rect.color.a = 1.0
 	var tw := create_tween()
-	tw.tween_interval(2.0)
-	tw.tween_property(_fade_rect, "color:a", 0.0, 1.5)
-	tw.tween_callback(func(): _fade_rect.visible = false)
+	tw.tween_interval(0.95)
+	tw.tween_property(_fade_rect, "modulate:a", 0.0, 1.1)
+	tw.tween_callback(func():
+		_fade_rect.visible = false
+		_fade_rect.modulate.a = 1.0
+	)
 
 func update_hud_stats(gfx: RiftGraphics, player: RiftPlayerController) -> void:
 	if gfx != null:
@@ -572,9 +576,10 @@ func _process(delta: float) -> void:
 	if _damage_flash > 0.0:
 		_damage_flash = maxf(0.0, _damage_flash - delta * 1.8)
 	if _glitch_intensity > 0.0:
-		_glitch_intensity = maxf(0.0, _glitch_intensity - delta * 1.45)
-	if _glitch_mat != null:
-		_glitch_mat.set_shader_parameter("glitch_strength", _glitch_intensity)
+		_glitch_intensity = maxf(0.0, _glitch_intensity - delta * 1.85)
+		_update_glitch_bars()
+	elif _glitch_container != null and _glitch_container.visible:
+		_glitch_container.visible = false
 	if _blood_rect != null:
 		var low_hp_pulse: float = 0.0
 		if _bar_hp != null and _bar_hp.value < 36.0 and _bar_hp.value > 0.0:
@@ -1086,58 +1091,39 @@ func update_gamepad_ui(gp: RiftGamepad) -> void:
 			rb.add_theme_color_override("font_color", Color(0.96, 0.95, 0.92))
 
 func _build_glitch_overlay(root: Control) -> void:
-	_glitch_rect = ColorRect.new()
-	_glitch_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_glitch_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_glitch_rect.color = Color(1, 1, 1, 1)
+	# Pure native Control RGB glitch bars (100% immune to Android ColorRect shader/UV black-screen bugs!)
+	_glitch_container = Control.new()
+	_glitch_container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_glitch_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_glitch_container.visible = false
+	root.add_child(_glitch_container)
 
-	var sh := Shader.new()
-	sh.code = """
-shader_type canvas_item;
+	_glitch_bars.clear()
+	for i in range(10):
+		var bar := ColorRect.new()
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.color = Color(0.95, 0.16, 0.18, 0.35) if (i % 2 == 0) else Color(0.14, 0.88, 0.96, 0.32)
+		bar.size = Vector2(1280.0, 10.0)
+		_glitch_container.add_child(bar)
+		_glitch_bars.append(bar)
 
-uniform float glitch_strength : hint_range(0.0, 1.0) = 0.0;
-uniform float vignette_darkness : hint_range(0.0, 1.0) = 0.28;
-
-float hash12(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-void fragment() {
-	vec2 uv = UV;
-	// Subtle cinematic psychological horror vignette (always softly present)
-	vec2 c = uv - vec2(0.5);
-	float vig = smoothstep(0.32, 0.84, length(c)) * vignette_darkness;
-
-	vec4 out_col = vec4(0.0, 0.0, 0.0, vig);
-
-	if (glitch_strength > 0.01) {
-		float t = floor(TIME * 24.0);
-		float band = floor(uv.y * 38.0);
-		float rnd = hash12(vec2(band, t));
-		float tear = step(1.0 - glitch_strength * 0.52, rnd);
-
-		// Horizontal crimson/cyan scanline interference & static grain
-		float scan = sin(uv.y * 360.0 + TIME * 40.0) * 0.5 + 0.5;
-		float grain = hash12(uv * 220.0 + vec2(t * 1.7, t * 3.1));
-
-		vec3 glitch_rgb = mix(vec3(0.95, 0.14, 0.16), vec3(0.16, 0.88, 0.96), step(0.5, hash12(vec2(band + 7.0, t))));
-		float alpha = (tear * 0.42 + grain * 0.16 + scan * 0.08) * glitch_strength;
-		out_col.rgb = mix(out_col.rgb, glitch_rgb, clamp(alpha * 2.2, 0.0, 1.0));
-		out_col.a = clamp(max(vig, alpha), 0.0, 0.82);
-	}
-	COLOR = out_col;
-}
-"""
-	_glitch_mat = ShaderMaterial.new()
-	_glitch_mat.shader = sh
-	_glitch_rect.material = _glitch_mat
-	root.add_child(_glitch_rect)
+func _update_glitch_bars() -> void:
+	if _glitch_container == null:
+		return
+	_glitch_container.visible = _glitch_intensity > 0.02
+	if not _glitch_container.visible:
+		return
+	var vp_sz: Vector2 = get_viewport().get_visible_rect().size
+	for i in range(_glitch_bars.size()):
+		var b: ColorRect = _glitch_bars[i]
+		b.position = Vector2(randf_range(-40.0, 40.0), randf_range(0.0, vp_sz.y))
+		b.size = Vector2(vp_sz.x * randf_range(0.35, 1.05), randf_range(3.0, 18.0 * _glitch_intensity + 3.0))
+		b.color.a = clampf(_glitch_intensity * randf_range(0.22, 0.55), 0.0, 0.65)
 
 func trigger_glitch(strength: float = 0.65) -> void:
 	_glitch_intensity = clampf(maxf(_glitch_intensity, strength), 0.0, 1.0)
-	if _glitch_mat != null:
-		_glitch_mat.set_shader_parameter("glitch_strength", _glitch_intensity)
+	_update_glitch_bars()
 
-func set_horror_vignette(darkness: float) -> void:
-	if _glitch_mat != null:
-		_glitch_mat.set_shader_parameter("vignette_darkness", clampf(darkness, 0.22, 0.72))
+func set_horror_vignette(_darkness: float) -> void:
+	# Kept as safe no-op to avoid full-screen dark shader overlays on mobile GPUs
+	pass

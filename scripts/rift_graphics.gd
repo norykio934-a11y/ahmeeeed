@@ -214,7 +214,7 @@ func apply_quality_preset(level: int) -> void:
 		sun_light.shadow_enabled = false
 		env.glow_enabled = false
 		if _dust_particles != null: _dust_particles.amount = 18
-		if vp != null: vp.scaling_3d_scale = 0.72
+		if vp != null: vp.scaling_3d_scale = 1.0
 	elif quality_level == 1:
 		# متوسط (توازن مثالي للأندرويد القوي واللابتوب)
 		sun_light.shadow_enabled = true
@@ -223,7 +223,7 @@ func apply_quality_preset(level: int) -> void:
 		env.glow_enabled = true
 		env.glow_intensity = 0.30
 		if _dust_particles != null: _dust_particles.amount = 48
-		if vp != null: vp.scaling_3d_scale = 0.86
+		if vp != null: vp.scaling_3d_scale = 1.0
 	else:
 		# سينمائي Ultra (إضاءة وتوهج سينمائي للسوشال ميديا)
 		sun_light.shadow_enabled = true

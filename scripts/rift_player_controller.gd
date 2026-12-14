@@ -391,6 +391,8 @@ func _update_camera_and_flashlight(delta: float) -> void:
 		desired_pos.y = min_y
 
 	_cam_current_pos = _cam_current_pos.lerp(desired_pos, minf(1.0, delta * 14.0))
+	if not camera.current:
+		camera.make_current()
 	camera.global_position = _cam_current_pos
 	var look_target: Vector3 = pivot + rot_basis * Vector3(shoulder_right * 0.65, 0.04, -14.0)
 	camera.look_at(look_target, Vector3.UP)

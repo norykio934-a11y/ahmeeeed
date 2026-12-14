@@ -101,7 +101,7 @@ func _ready() -> void:
 func _setup_fog_and_rain() -> void:
 	_moon_light = DirectionalLight3D.new()
 	_moon_light.light_color = Color(0.42, 0.56, 0.72)
-	_moon_light.light_energy = 0.42
+	_moon_light.light_energy = 0.68
 	_moon_light.rotation_degrees = Vector3(-48.0, 35.0, 0.0)
 	_moon_light.shadow_enabled = false
 	add_child(_moon_light)
@@ -118,11 +118,11 @@ func _setup_fog_and_rain() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.34
+	env.ambient_light_energy = 0.56
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_density = 0.024
+	env.fog_density = 0.017
 	env.fog_light_color = Color(0.07, 0.11, 0.14)
 
 	_world_env = WorldEnvironment.new()
@@ -378,7 +378,9 @@ func _on_player_fired_shot(origin: Vector3, dir: Vector3, _wcat: String, dmg: fl
 				var cr: RiftCreature = (col as Node).get_meta("creature") as RiftCreature
 				var ih: bool = bool((col as Node).get_meta("is_head", false))
 				if cr != null and cr.is_alive():
-					hit_any = true; if ih: head = true
+					hit_any = true
+					if ih:
+						head = true
 					cr.apply_bullet_hit(dmg, ih, player.global_position)
 	if hit_any:
 		hud.show_hitmarker(head); sound.play_hit(head)
@@ -396,7 +398,9 @@ func _on_player_damaged(_hp: float, _amt: float) -> void:
 	hud.flash_damage(); hud.trigger_glitch(0.45)
 
 func _on_player_died() -> void:
-	if player.in_vehicle: vehicle.exit_vehicle(); player.set_in_vehicle(false)
+	if player.in_vehicle:
+		vehicle.exit_vehicle()
+		player.set_in_vehicle(false)
 	_mouse_captured = false; hud.show_death_screen()
 
 func _on_respawn_player() -> void:
@@ -425,7 +429,7 @@ func _apply_quality(lv: int) -> void:
 	_quality_level = clampi(lv, 0, 2)
 	var vp: Viewport = get_viewport()
 	var lbl: String = "خفيف (60 FPS)" if _quality_level == 0 else ("متوسط" if _quality_level == 1 else "سينمائي Ultra")
-	if vp != null: vp.scaling_3d_scale = 0.72 if _quality_level == 0 else (0.86 if _quality_level == 1 else 1.0)
+	if vp != null: vp.scaling_3d_scale = 1.0
 	if hud != null: hud.update_quality_button(lbl)
 
 func _input(event: InputEvent) -> void:
@@ -478,27 +482,52 @@ func _on_calibrate_gamepad() -> void: gamepad.start_calibration(0.45)
 func _on_begin_gamepad_remap(a: String) -> void: gamepad.begin_remap(a); hud.update_gamepad_ui(gamepad)
 
 func _on_gp_action(act: String) -> void:
-	if act == "menu": gamepad.cancel_remap(); hud.toggle_gamepad_modal(); hud.update_gamepad_ui(gamepad); return
+	if act == "menu":
+		gamepad.cancel_remap()
+		hud.toggle_gamepad_modal()
+		hud.update_gamepad_ui(gamepad)
+		return
 	if hud.is_modal_open:
 		if hud.is_gamepad_modal_open():
 			if act == "crouch" or act == "interact":
-				gamepad.cancel_remap(); hud.close_gamepad_modal()
+				gamepad.cancel_remap()
+				hud.close_gamepad_modal()
 		elif player.is_dead:
 			if act == "interact":
-				hud.hide_death_screen(); _on_respawn_player()
+				hud.hide_death_screen()
+				_on_respawn_player()
 		elif _finale_triggered:
 			if act == "interact":
-				hud.hide_finale_screen(); get_tree().change_scene_to_file("res://scenes/the_rift_ch3.tscn")
+				hud.hide_finale_screen()
+				get_tree().change_scene_to_file("res://scenes/the_rift_ch3.tscn")
 			elif act == "reload":
 				get_tree().reload_current_scene()
 		else:
-			if act == "interact" or act == "crouch": hud.close_note()
+			if act == "interact" or act == "crouch":
+				hud.close_note()
 		return
 	match act:
-		"interact": _on_interact()
-		"crouch": if player.in_vehicle: _on_interact() else: player.toggle_crouch()
-		"reload": if not player.in_vehicle: player.trigger_reload()
-		"switch": if player.in_vehicle or _near_vehicle: _on_interact() else: player.cycle_weapon()
-		"flashlight": _on_flashlight_or_headlights()
-		"heal": if player.in_vehicle: _on_vehicle_horn() else: _on_quick_heal()
-		"sprint": _gp_sprint_toggle = not _gp_sprint_toggle
+		"interact":
+			_on_interact()
+		"crouch":
+			if player.in_vehicle:
+				_on_interact()
+			else:
+				player.toggle_crouch()
+		"reload":
+			if not player.in_vehicle:
+				player.trigger_reload()
+		"switch":
+			if player.in_vehicle or _near_vehicle:
+				_on_interact()
+			else:
+				player.cycle_weapon()
+		"flashlight":
+			_on_flashlight_or_headlights()
+		"heal":
+			if player.in_vehicle:
+				_on_vehicle_horn()
+			else:
+				_on_quick_heal()
+		"sprint":
+			_gp_sprint_toggle = not _gp_sprint_toggle

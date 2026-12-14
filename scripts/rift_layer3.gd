@@ -90,7 +90,7 @@ func _ready() -> void:
 func _setup_surreal_lighting() -> void:
 	var dl := DirectionalLight3D.new()
 	dl.light_color = Color(0.72, 0.78, 0.86)
-	dl.light_energy = 0.55
+	dl.light_energy = 0.85
 	dl.rotation_degrees = Vector3(-70.0, 20.0, 0.0)
 	dl.shadow_enabled = false
 	add_child(dl)
@@ -100,10 +100,10 @@ func _setup_surreal_lighting() -> void:
 	env.background_color = Color(0.06, 0.07, 0.09)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.24, 0.28, 0.34)
-	env.ambient_light_energy = 0.65
+	env.ambient_light_energy = 0.88
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_density = 0.019
+	env.fog_density = 0.013
 	env.fog_light_color = Color(0.08, 0.10, 0.13)
 
 	var we := WorldEnvironment.new()
@@ -133,7 +133,9 @@ func _feed_inputs(delta: float) -> void:
 		gamepad.cancel_remap()
 	player.controls_locked = hud.is_modal_open or player.is_dead or _transitioning
 	if player.controls_locked:
-		player.move_input = Vector2.ZERO; player.fire_held = false; return
+		player.move_input = Vector2.ZERO
+		player.fire_held = false
+		return
 
 	var kb := Vector2.ZERO
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): kb.y -= 1.0
@@ -176,7 +178,9 @@ func _update_creatures(delta: float) -> void:
 
 func _scan_interactables() -> void:
 	_nearest_interactable = {}
-	if player.is_dead or _transitioning: hud.set_interact_prompt(false); return
+	if player.is_dead or _transitioning:
+		hud.set_interact_prompt(false)
+		return
 	var best_d: float = 999.0
 	for item in world.interactables:
 		if bool(item.get("consumed", false)): continue
@@ -250,9 +254,13 @@ func _on_player_fired_shot(origin: Vector3, dir: Vector3, _wcat: String, dmg: fl
 				var cr: RiftCreature = (col as Node).get_meta("creature") as RiftCreature
 				var ih: bool = bool((col as Node).get_meta("is_head", false))
 				if cr != null and cr.is_alive():
-					hit_any = true; if ih: head = true
+					hit_any = true
+					if ih:
+						head = true
 					cr.apply_bullet_hit(dmg, ih, player.global_position)
-	if hit_any: hud.show_hitmarker(head); sound.play_hit(head)
+	if hit_any:
+		hud.show_hitmarker(head)
+		sound.play_hit(head)
 
 func _on_creature_attacked_player(damage: float, source_pos: Vector3, cname: String) -> void:
 	player.take_damage(damage, source_pos)
@@ -282,7 +290,7 @@ func _on_cycle_quality() -> void: _apply_quality((_quality_level + 1) % 3)
 func _apply_quality(lv: int) -> void:
 	_quality_level = clampi(lv, 0, 2)
 	var vp: Viewport = get_viewport()
-	if vp != null: vp.scaling_3d_scale = 0.72 if _quality_level == 0 else (0.86 if _quality_level == 1 else 1.0)
+	if vp != null: vp.scaling_3d_scale = 1.0
 	if hud != null: hud.update_quality_button("خفيف (60 FPS)" if _quality_level == 0 else ("متوسط" if _quality_level == 1 else "سينمائي Ultra"))
 
 func _input(event: InputEvent) -> void:
@@ -330,16 +338,23 @@ func _on_calibrate_gamepad() -> void: gamepad.start_calibration(0.45)
 func _on_begin_gamepad_remap(a: String) -> void: gamepad.begin_remap(a); hud.update_gamepad_ui(gamepad)
 
 func _on_gp_action(act: String) -> void:
-	if act == "menu": gamepad.cancel_remap(); hud.toggle_gamepad_modal(); hud.update_gamepad_ui(gamepad); return
+	if act == "menu":
+		gamepad.cancel_remap()
+		hud.toggle_gamepad_modal()
+		hud.update_gamepad_ui(gamepad)
+		return
 	if hud.is_modal_open:
 		if hud.is_gamepad_modal_open():
 			if act == "crouch" or act == "interact":
-				gamepad.cancel_remap(); hud.close_gamepad_modal()
+				gamepad.cancel_remap()
+				hud.close_gamepad_modal()
 		elif player.is_dead:
 			if act == "interact":
-				hud.hide_death_screen(); _on_respawn_player()
+				hud.hide_death_screen()
+				_on_respawn_player()
 		else:
-			if act == "interact" or act == "crouch": hud.close_note()
+			if act == "interact" or act == "crouch":
+				hud.close_note()
 		return
 	match act:
 		"interact": _on_interact()
