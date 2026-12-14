@@ -42,6 +42,16 @@ var _helmet_node: Node3D = null
 var _vest_node: Node3D = null
 var _lod_tick: int = 0
 
+func _strip_embedded_cameras(root: Node) -> void:
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is Camera3D:
+			cur.queue_free()
+			continue
+		for ch in cur.get_children():
+			stack.append(ch)
+
 func setup_character() -> void:
 	_is_bot_mode = false
 	_ensure_shared_cache()

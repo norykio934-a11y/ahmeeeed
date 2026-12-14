@@ -385,7 +385,7 @@ func _build_aaa_menu_ui() -> void:
 	vb.add_child(b_quit)
 
 	var ver := Label.new()
-	ver.text = "v6.0  •  لمس / كيبورد / يد بلايستيشن"
+	ver.text = "v6.1  •  لمس / كيبورد / يد بلايستيشن"
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ver.add_theme_color_override("font_color", Color(0.72, 0.74, 0.78))
 	_apply_font(ver, 12)

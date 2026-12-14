@@ -584,7 +584,7 @@ func _build_compass_string() -> String:
 	if dot_v < -0.5: arrow = "▼"
 	elif cross_v > 0.35: arrow = "▶"
 	elif cross_v < -0.35: arrow = "◀"
-	return "◈ %s %s (%dم)" % [arrow, target_name, dist_m]
+	return "الاتجاه: %s (%dم)" % [target_name, dist_m]
 
 func _check_story_milestones() -> void:
 	var p2 := Vector2(player.global_position.x, player.global_position.z)

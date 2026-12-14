@@ -80,6 +80,7 @@ func setup(world: Node3D, sound: SoundEngine, start_pos: Vector3) -> void:
 	character = CombatCharacter.new()
 	add_child(character)
 	character.setup_character()
+	character._strip_embedded_cameras(character)
 	_equip_active_weapon_visual()
 	character.play_state_smooth("idle", 0.2, 1.0, true)
 
@@ -90,6 +91,7 @@ func setup(world: Node3D, sound: SoundEngine, start_pos: Vector3) -> void:
 	camera.far = 165.0 if (OS.has_feature("android") or OS.has_feature("ios")) else 240.0
 	add_child(camera)
 	camera.make_current()
+	camera.call_deferred("make_current")
 
 	# Realistic Tactical Flashlight (SpotLight3D)
 	flashlight = SpotLight3D.new()
@@ -390,12 +392,17 @@ func _update_camera_and_flashlight(delta: float) -> void:
 	if desired_pos.y < min_y:
 		desired_pos.y = min_y
 
+	if not desired_pos.is_finite():
+		desired_pos = global_position + Vector3(0.0, 2.2, 3.5)
+	if not _cam_current_pos.is_finite():
+		_cam_current_pos = desired_pos
 	_cam_current_pos = _cam_current_pos.lerp(desired_pos, minf(1.0, delta * 14.0))
 	if not camera.current:
 		camera.make_current()
 	camera.global_position = _cam_current_pos
 	var look_target: Vector3 = pivot + rot_basis * Vector3(shoulder_right * 0.65, 0.04, -14.0)
-	camera.look_at(look_target, Vector3.UP)
+	if look_target.is_finite() and _cam_current_pos.distance_squared_to(look_target) > 0.01:
+		camera.look_at(look_target, Vector3.UP)
 	camera.fov = lerpf(camera.fov, 40.0 if is_aiming else (61.0 if is_sprinting else 55.0), minf(1.0, delta * 10.0))
 
 	# Smooth hand-aimed Flashlight
