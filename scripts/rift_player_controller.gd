@@ -77,21 +77,26 @@ func setup(world: Node3D, sound: SoundEngine, start_pos: Vector3) -> void:
 	_sound = sound
 	global_position = start_pos
 
+	# Create & Activate Cinematic Third-Person Camera FIRST (guarantees 3D view is always active!)
+	camera = Camera3D.new()
+	camera.top_level = true
+	camera.cull_mask = 1048575
+	camera.fov = 56.0
+	camera.near = 0.15
+	camera.far = 220.0
+	add_child(camera)
+	camera.global_position = start_pos + Vector3(0.45, 2.1, 3.4)
+	camera.look_at(start_pos + Vector3(0.0, 1.4, -10.0), Vector3.UP)
+	camera.current = true
+	camera.make_current()
+	camera.call_deferred("make_current")
+
 	character = CombatCharacter.new()
 	add_child(character)
 	character.setup_character()
 	character._strip_embedded_cameras(character)
 	_equip_active_weapon_visual()
 	character.play_state_smooth("idle", 0.2, 1.0, true)
-
-	# Cinematic Third-Person Camera
-	camera = Camera3D.new()
-	camera.fov = 56.0
-	camera.near = 0.12
-	camera.far = 165.0 if (OS.has_feature("android") or OS.has_feature("ios")) else 240.0
-	add_child(camera)
-	camera.make_current()
-	camera.call_deferred("make_current")
 
 	# Realistic Tactical Flashlight (SpotLight3D)
 	flashlight = SpotLight3D.new()
@@ -386,7 +391,8 @@ func _update_camera_and_flashlight(delta: float) -> void:
 		var hit: Dictionary = space.intersect_ray(q)
 		if not hit.is_empty():
 			var hp: Vector3 = hit["position"] as Vector3
-			desired_pos = pivot.lerp(hp, 0.86)
+			if pivot.distance_to(hp) > 0.75:
+				desired_pos = pivot.lerp(hp, 0.86)
 
 	var min_y: float = RiftWorldCh1.get_height(desired_pos.x, desired_pos.z) + 0.35
 	if desired_pos.y < min_y:

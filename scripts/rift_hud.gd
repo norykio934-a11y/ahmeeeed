@@ -548,6 +548,9 @@ func update_hud_stats(gfx: RiftGraphics, player: RiftPlayerController) -> void:
 	if gfx != null:
 		_lbl_time.text = "اليوم %d  •  %s  %s" % [gfx.day_count, gfx.get_time_period_arabic(), gfx.get_clock_string()]
 	if player != null:
+		if player.camera != null and _lbl_compass != null and _lbl_compass.text == "":
+			var cp: Vector3 = player.camera.global_position
+			_lbl_compass.text = "CAM:%s (%d,%d,%d)" % ["OK" if player.camera.current else "NO", int(cp.x), int(cp.y), int(cp.z)]
 		_bar_hp.value = player.health
 		_bar_stam.value = player.stamina
 		_bar_fat.value = 100.0 - player.fatigue

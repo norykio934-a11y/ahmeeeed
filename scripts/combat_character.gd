@@ -467,12 +467,10 @@ func play_state(state_key: String, force: bool = false) -> void:
 	if anim_player == null:
 		return
 	var target_anim: String = str(anim_map.get(state_key, ""))
-	var eff_speed: float = speed_mult
 	if target_anim == "" and state_key == "run":
 		target_anim = str(anim_map.get("walk", ""))
 	if target_anim == "" and state_key == "walk":
 		target_anim = str(anim_map.get("run", ""))
-		eff_speed = speed_mult * 0.64
 	if target_anim == "" and state_key == "parachute":
 		target_anim = str(anim_map.get("fall", ""))
 	if target_anim == "" and state_key == "fall":
@@ -741,10 +739,12 @@ func play_state_smooth(state_key: String, blend_sec: float = 0.22, speed_mult: f
 	if anim_player == null:
 		return
 	var target_anim: String = str(anim_map.get(state_key, ""))
+	var eff_speed: float = speed_mult
 	if target_anim == "" and state_key == "run":
 		target_anim = str(anim_map.get("walk", ""))
 	if target_anim == "" and state_key == "walk":
 		target_anim = str(anim_map.get("run", ""))
+		eff_speed = speed_mult * 0.64
 	if target_anim == "" and state_key == "crouch":
 		target_anim = str(anim_map.get("sit", ""))
 	if target_anim == "":
